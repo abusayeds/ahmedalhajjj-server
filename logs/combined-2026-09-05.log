@@ -1,0 +1,4 @@
+{"level":"info","message":"Root endpoint hit","timestamp":"2026-09-05 14:17:57"}
+{"level":"info","message":" Incoming Request \u001b[31mHEAD\u001b[39m \u001b[32m200\u001b[39m \u001b[35m/\u001b[39m \u001b[93m51 ms\u001b[39m","size":"109","timestamp":"2026-09-05 14:17:58"}
+{"level":"info","message":"Root endpoint hit","timestamp":"2026-09-05 14:17:58"}
+{"level":"info","message":" Incoming Request \u001b[31mHEAD\u001b[39m \u001b[32m200\u001b[39m \u001b[35m/\u001b[39m \u001b[93m1 ms\u001b[39m","size":"109","timestamp":"2026-09-05 14:17:58"}
