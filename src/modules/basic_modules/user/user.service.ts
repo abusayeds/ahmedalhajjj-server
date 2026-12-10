@@ -80,35 +80,81 @@ const createUserDB = async (payload: IUser) => {
   };
 }
 
-const verifyOtpDB = async (email: string) => {
-  const user = await UserModel.findOne({ email: email })
-  if (user.isVerify) {
-    throw new AppError(httpStatus.BAD_REQUEST, "Alredy verified")
-  }
-
+/**
+ * Marks a user as verified and runs the post-verification side effects
+ * (verification order + welcome trial). Shared by the OTP flow and the
+ * admin manual-verification flow so both behave identically.
+ */
+const markUserVerified = async (user: IUser) => {
   let verificationOrder: number | undefined;
-  if (user?.role === "user" && !user.isDeleted) {
-    verificationOrder = await assignVerificationOrderOnVerify();
+  if (user.role === "user" && !user.isDeleted) {
+    // Reuse an existing order (e.g. user was un-verified then re-verified by
+    // an admin) so the global verified-user counter is not incremented twice.
+    verificationOrder =
+      user.verificationOrder && user.verificationOrder > 0
+        ? user.verificationOrder
+        : await assignVerificationOrderOnVerify();
   }
 
-  const result = await UserModel.findOneAndUpdate(
-    { email: email },
+  const result = await UserModel.findByIdAndUpdate(
+    user._id,
     {
       isVerify: true,
       ...(verificationOrder ? { verificationOrder } : {}),
     },
-    { new: true, upsert: true },
-  )
+    { new: true },
+  );
+
+  // Any outstanding registration codes are no longer needed.
+  await OTPModel.deleteMany({ email: user.email });
 
   if (result?.role === "user" && !result.isDeleted) {
     await autoActivateWelcomeTrial(String(result._id), verificationOrder);
   }
+
+  return result;
+};
+
+const verifyOtpDB = async (email: string) => {
+  const user = await UserModel.findOne({ email: email })
+  if (!user) {
+    throw new AppError(httpStatus.NOT_FOUND, "User not found.")
+  }
+  if (user.isVerify) {
+    throw new AppError(httpStatus.BAD_REQUEST, "Alredy verified")
+  }
+
+  const result = await markUserVerified(user);
 
   return {
     _id: result._id,
     email: result.email
   }
 }
+
+const adminSetUserVerificationDB = async (userId: string, isVerify: boolean) => {
+  const user = await findUserById(userId);
+  if (!user || user.isDeleted) {
+    throw new AppError(httpStatus.NOT_FOUND, "User not found.");
+  }
+  if (user.role === "admin") {
+    throw new AppError(httpStatus.FORBIDDEN, "Cannot change verification of an admin user.");
+  }
+  if (user.isVerify === isVerify) {
+    throw new AppError(
+      httpStatus.BAD_REQUEST,
+      isVerify ? "User is already verified." : "User is already unverified.",
+    );
+  }
+
+  if (isVerify) {
+    await markUserVerified(user);
+  } else {
+    await UserModel.findByIdAndUpdate(userId, { isVerify: false });
+  }
+
+  return UserModel.findById(userId).select("-password");
+};
 
 const loginDB = async (email: string, password: string) => {
   const user = await findUserByEmail(email);
@@ -281,8 +327,16 @@ const allUserDB = async (query: Record<string, unknown>,) => {
   if (query.subscriptionType) {
     baseFilter.subscriptionType = query.subscriptionType;
   }
+  // Optional verification filter: ?isVerify=true | false
+  const { isVerify, ...restQuery } = query;
+  if (isVerify === "true" || isVerify === true) {
+    baseFilter.isVerify = true;
+  } else if (isVerify === "false" || isVerify === false) {
+    baseFilter.isVerify = { $ne: true };
+  }
+  query = restQuery;
 
-  const userQuery = new queryBuilder(UserModel.find(baseFilter).select('-password -isVerify'), query)
+  const userQuery = new queryBuilder(UserModel.find(baseFilter).select('-password'), query)
     .search(["firstName", "lastName", "name", "email"] as any)
     .filter()
     .sort()
@@ -450,6 +504,7 @@ export const userService = {
   myProfileDB,
   allUserDB,
   adminUpdateUserDB,
+  adminSetUserVerificationDB,
   upgradeUserSubscriptionDB,
   extendUserSubscriptionDB,
   toggleUserBlockDB,

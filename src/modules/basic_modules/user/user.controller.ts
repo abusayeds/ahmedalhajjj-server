@@ -224,6 +224,19 @@ const adminUpdateUser = catchAsync(async (req: AuthRequest, res: Response) => {
   });
 });
 
+const adminSetUserVerification = catchAsync(async (req: AuthRequest, res: Response) => {
+  const { userId, isVerify } = req.body;
+  const result = await userService.adminSetUserVerificationDB(userId, isVerify);
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: isVerify
+      ? "User verified successfully."
+      : "User marked as unverified.",
+    data: result,
+  });
+});
+
 const upgradeUserSubscription = catchAsync(async (req: AuthRequest, res: Response) => {
   const { userId, subscriptionType } = req.body;
   if (!userId || !subscriptionType) {
@@ -265,6 +278,7 @@ export const userController = {
   getAllUsers,
   verifyOTP,
   adminUpdateUser,
+  adminSetUserVerification,
   upgradeUserSubscription,
   extendUserSubscription,
 }

@@ -68,6 +68,16 @@ const adminUpdateUserValidation = z.object({
   }),
 });
 
+const adminSetVerificationValidation = z.object({
+  body: z.object({
+    userId: z.string({ required_error: "userId is required!" }),
+    isVerify: z.boolean({
+      required_error: "isVerify is required!",
+      invalid_type_error: "isVerify must be true or false",
+    }),
+  }),
+});
+
 const upgradeSubscriptionValidation = z.object({
   body: z.object({
     userId: z.string({ required_error: "userId is required!" }),
@@ -107,6 +117,7 @@ export const userValidation = {
   resetPassWordValidation,
   updateUserValidation,
   adminUpdateUserValidation,
+  adminSetVerificationValidation,
   upgradeSubscriptionValidation,
   extendSubscriptionValidation,
 };

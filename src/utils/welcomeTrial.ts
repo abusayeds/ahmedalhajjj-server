@@ -50,11 +50,15 @@ export const syncVerifiedUserCountIfNeeded = async (config: ITrialConfig) => {
 };
 
 export const assignVerificationOrderOnVerify = async (): Promise<number> => {
+  // verifiedUserCount must not appear in both $inc and $setOnInsert, otherwise
+  // MongoDB rejects the upsert with a path conflict when no config exists yet.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { verifiedUserCount: _omit, ...insertDefaults } = DEFAULT_TRIAL_CONFIG;
   const config = await TrialConfigModel.findOneAndUpdate(
     {},
     {
       $inc: { verifiedUserCount: 1 },
-      $setOnInsert: DEFAULT_TRIAL_CONFIG,
+      $setOnInsert: insertDefaults,
     },
     { new: true, upsert: true },
   );

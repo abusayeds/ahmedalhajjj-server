@@ -4,3 +4,6 @@ node_modules
 /logs.env
 .env
 .postman-sync.json
+
+# Build output
+dist

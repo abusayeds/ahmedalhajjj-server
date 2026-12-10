@@ -52,6 +52,7 @@ router.get("/all-user", authMiddleware(role.admin), userController.getAllUsers);
 router.post("/block-user", authMiddleware(role.admin), BlockUser);
 router.post("/delete", authMiddleware(role.admin), deleteUser);
 router.post("/admin-update-user", authMiddleware(role.admin), zodValidation(userValidation.adminUpdateUserValidation), userController.adminUpdateUser);
+router.post("/admin-verify-user", authMiddleware(role.admin), zodValidation(userValidation.adminSetVerificationValidation), userController.adminSetUserVerification);
 router.post("/upgrade-subscription", authMiddleware(role.admin), zodValidation(userValidation.upgradeSubscriptionValidation), userController.upgradeUserSubscription);
 router.post("/extend-subscription", authMiddleware(role.admin), zodValidation(userValidation.extendSubscriptionValidation), userController.extendUserSubscription);
 
