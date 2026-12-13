@@ -14,7 +14,7 @@ import {
   SubscriptionModel,
 } from "../subscription/subscription.model";
 import { buildPlanSnapshot } from "../../../utils/planSnapshot";
-import { upsertUserPurchase } from "../../../utils/purchaseHelper";
+import { activateNewPurchase } from "../../../utils/purchaseHelper";
 import { autoActivateWelcomeTrial } from "../subscription/subscription.service";
 import { assignVerificationOrderOnVerify } from "../../../utils/welcomeTrial";
 
@@ -409,7 +409,7 @@ const upgradeUserSubscriptionDB = async (
   const endDate = new Date();
   endDate.setDate(endDate.getDate() + 30);
 
-  const purchase = await upsertUserPurchase(userId, {
+  const purchase = await activateNewPurchase(userId, {
     subscriptionId: subscription._id,
     subscriptionName: subscription.name,
     planSnapshot: buildPlanSnapshot(subscription, "monthly"),

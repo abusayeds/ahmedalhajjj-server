@@ -15,6 +15,7 @@ import {
   getUserTrialStatus,
   initiateSubscriptionPurchase,
   getFreeTrialEligibility,
+  verifyCheckoutSession,
 } from "./subscription.service";
 
 export const getSubscriptions = catchAsync(async (req: Request, res: Response) => {
@@ -254,3 +255,28 @@ export const initiatePurchase = catchAsync(
     });
   }
 );
+
+export const verifyCheckout = catchAsync(async (req: AuthRequest, res: Response) => {
+  const userId = String(req.user?._id || "");
+  const sessionId = String(req.params.sessionId || req.query.session_id || "");
+
+  if (!sessionId) {
+    return sendResponse(res, {
+      statusCode: 400,
+      success: false,
+      message: "sessionId is required",
+      data: null,
+    });
+  }
+
+  const result = await verifyCheckoutSession(userId, sessionId);
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message:
+      result.paymentStatus === "completed"
+        ? "Payment confirmed. Subscription is active."
+        : `Payment status: ${result.paymentStatus}`,
+    data: result,
+  });
+});

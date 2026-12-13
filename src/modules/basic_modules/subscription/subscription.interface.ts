@@ -53,11 +53,13 @@ export interface IPurchase {
   planSnapshot?: IPlanSnapshot;
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
+  stripeSessionId?: string;
+  lastInvoiceId?: string;
   startDate: Date;
   endDate: Date;
   isFreeTrial: boolean;
   freeTrialEndDate?: Date;
-  paymentStatus: "pending" | "completed" | "failed" | "cancelled";
+  paymentStatus: "pending" | "completed" | "failed" | "cancelled" | "expired";
   amount: number;
   billingCycle: "monthly" | "yearly";
   autoRenew: boolean;

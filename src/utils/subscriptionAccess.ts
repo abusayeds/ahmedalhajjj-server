@@ -65,7 +65,7 @@ const isPurchaseCurrentlyActive = (purchase: IPurchase, now = new Date()): boole
   return true;
 };
 
-const findActivePurchase = async (user: IUser): Promise<IPurchase | null> => {
+export const findActivePurchase = async (user: IUser): Promise<IPurchase | null> => {
   const now = new Date();
   const userId = String(user._id);
 
@@ -161,7 +161,8 @@ export const resolveUserAccess = async (user: IUser): Promise<UserAccessContext>
     return NO_ACCESS;
   }
 
-  if (purchase.planSnapshot) {
+  // Mongoose returns {} for a missing nested snapshot, so check it has a plan name.
+  if (purchase.planSnapshot?.planName) {
     return buildAccessFromSnapshot(user, purchase, purchase.planSnapshot, plan);
   }
 

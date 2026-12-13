@@ -1,71 +1,82 @@
-import { UserModel } from "../modules/basic_modules/user/user.model";
 import { PurchaseModel } from "../modules/basic_modules/subscription/subscription.model";
 import { IPurchase } from "../modules/basic_modules/subscription/subscription.interface";
+import { stripe } from "./stripeClient";
 
-export const findReusablePurchase = async (userId: string) => {
-  const user = await UserModel.findById(userId).select("currentSubscription");
-
-  if (user?.currentSubscription) {
-    const linked = await PurchaseModel.findById(user.currentSubscription);
-    if (linked && String(linked.userId) === String(userId)) {
-      return linked;
-    }
-  }
-
-  return PurchaseModel.findOne({ userId }).sort({ createdAt: -1 });
-};
-
-export const deactivateOtherPurchases = async (userId: string, keepPurchaseId: string) => {
+/**
+ * Ends every other active purchase of the user. Purchases still running are cut
+ * off at `now`, so history and dashboard counts show when the old plan ended.
+ */
+export const deactivateOtherPurchases = async (
+  userId: string,
+  keepPurchaseId: string,
+  now: Date = new Date(),
+) => {
+  const base = { userId, _id: { $ne: keepPurchaseId }, isActive: true };
   await PurchaseModel.updateMany(
-    {
-      userId,
-      _id: { $ne: keepPurchaseId },
-      isActive: true,
-    },
-    { $set: { isActive: false } },
+    { ...base, endDate: { $gt: now } },
+    { $set: { isActive: false, endDate: now } },
   );
+  await PurchaseModel.updateMany(base, { $set: { isActive: false } });
 };
 
-export const upsertUserPurchase = async (
+/**
+ * Cancels the user's other Stripe subscriptions so they are never billed for
+ * two plans at once (plan switch, renewal through a new checkout, admin change).
+ */
+export const cancelOtherStripeSubscriptions = async (
+  userId: string,
+  keepStripeSubscriptionId?: string | null,
+) => {
+  if (!stripe) return;
+
+  const exclude: (string | null)[] = [null, ""];
+  if (keepStripeSubscriptionId) exclude.push(keepStripeSubscriptionId);
+
+  const ids: string[] = await PurchaseModel.distinct("stripeSubscriptionId", {
+    userId,
+    stripeSubscriptionId: { $exists: true, $nin: exclude },
+    autoRenew: { $ne: false },
+  });
+
+  for (const id of ids) {
+    try {
+      const existing = await stripe.subscriptions.retrieve(id);
+      if (existing.status !== "canceled") {
+        await stripe.subscriptions.cancel(id);
+        console.log(`Cancelled old Stripe subscription ${id} for user ${userId}`);
+      }
+    } catch (error: any) {
+      if (error?.code !== "resource_missing") {
+        console.error(`Failed to cancel Stripe subscription ${id}:`, error?.message);
+        continue;
+      }
+    }
+    await PurchaseModel.updateMany({ stripeSubscriptionId: id }, { $set: { autoRenew: false } });
+  }
+};
+
+/**
+ * Records a purchase that is active right away (free trial, 100% coupon, admin
+ * assignment) as a new document, and ends the user's other purchases.
+ * Never overwrites an existing purchase, so payment history is kept.
+ */
+export const activateNewPurchase = async (
   userId: string,
   data: Partial<IPurchase>,
 ): Promise<IPurchase> => {
-  const existing = await findReusablePurchase(userId);
-
-  if (existing?._id) {
-    const purchaseId = String(existing._id);
-    const unsetFields: Record<string, ""> = { cancelledAt: "" };
-    if (data.isFreeTrial === false) {
-      unsetFields.freeTrialEndDate = "";
-    }
-
-    const updated = await PurchaseModel.findByIdAndUpdate(
-      purchaseId,
-      {
-        $set: {
-          ...data,
-          userId,
-        },
-        $unset: unsetFields,
-      },
-      { new: true },
-    );
-
-    if (!updated) {
-      throw new Error("Failed to update existing purchase record.");
-    }
-
-    await deactivateOtherPurchases(userId, purchaseId);
-    return updated;
-  }
-
   const created = await PurchaseModel.create({
-    userId,
     autoRenew: true,
     renewalAttempts: 0,
     ...data,
+    userId,
   });
 
   await deactivateOtherPurchases(userId, String(created._id));
+  try {
+    await cancelOtherStripeSubscriptions(userId, data.stripeSubscriptionId);
+  } catch (error: any) {
+    console.error("Failed to cancel old Stripe subscriptions:", error?.message);
+  }
+
   return created;
 };

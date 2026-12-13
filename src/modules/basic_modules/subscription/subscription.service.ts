@@ -2,8 +2,14 @@ import { SubscriptionModel, PurchaseModel, TrialConfigModel } from "./subscripti
 import { ISubscription, IPurchase, ITrialConfig } from "./subscription.interface";
 import { UserModel } from "../user/user.model";
 import { validateAndApplyCoupon } from "../coupon/coupon.service";
-import { createCheckoutSession } from "../../payment/stripe.service";
+import {
+  computePaidPeriod,
+  createCheckoutSession,
+  reconcilePendingPurchases,
+} from "../../payment/stripe.service";
 import { buildPlanSnapshot } from "../../../utils/planSnapshot";
+import { findActivePurchase, resolveUserAccess } from "../../../utils/subscriptionAccess";
+import { resolvePlanPrice } from "../../../utils/stripeClient";
 import {
   getPromoClaimedCount,
   getOrCreateTrialConfig,
@@ -11,7 +17,10 @@ import {
   resolveWelcomeTrialForOrder,
   syncVerifiedUserCountIfNeeded,
 } from "../../../utils/welcomeTrial";
-import { upsertUserPurchase } from "../../../utils/purchaseHelper";
+import { activateNewPurchase } from "../../../utils/purchaseHelper";
+
+// A paid plan can be bought again only in the last days before it ends (renewal).
+const RENEWAL_WINDOW_DAYS = 7;
 import AppError from "../../../errors/AppError";
 import httpStatus from "http-status";
 
@@ -93,18 +102,61 @@ export const getUserPurchases = async (userId: string) => {
   return await PurchaseModel.find({ userId }).populate("subscriptionId");
 };
 
+/**
+ * What plan the user is on right now: paid, free trial or promo. Uses the same
+ * lookup as signal access, so the two always agree.
+ */
 export const getUserActiveSubscription = async (userId: string) => {
-  return await PurchaseModel.findOne({
-    userId,
-    isActive: true,
-    startDate: { $lte: new Date() },
-    endDate: { $gte: new Date() },
-  }).populate("subscriptionId");
+  try {
+    await reconcilePendingPurchases({ userId });
+  } catch (error: any) {
+    console.error("Reconcile on current subscription failed:", error?.message);
+  }
+
+  const user = await UserModel.findById(userId);
+  if (!user) return null;
+
+  const purchase = await findActivePurchase(user);
+  if (!purchase) return null;
+
+  const [populated, access] = await Promise.all([
+    PurchaseModel.findById(purchase._id).populate("subscriptionId"),
+    resolveUserAccess(user),
+  ]);
+  if (!populated) return null;
+
+  return {
+    ...populated.toObject(),
+    isFreeTrial: Boolean(populated.isFreeTrial),
+    accessType: access.accessType,
+    hasActiveAccess: access.hasActiveAccess,
+  };
+};
+
+/**
+ * Called by the app's checkout success page: applies the payment straight away
+ * if the webhook has not arrived yet.
+ */
+export const verifyCheckoutSession = async (userId: string, sessionId: string) => {
+  const purchase = await PurchaseModel.findOne({ userId, stripeSessionId: sessionId });
+  if (!purchase) {
+    throw new AppError(httpStatus.NOT_FOUND, "Checkout session not found for this account.");
+  }
+
+  if (purchase.paymentStatus === "pending") {
+    await reconcilePendingPurchases({ _id: purchase._id });
+  }
+
+  const latest = await PurchaseModel.findById(purchase._id).select("paymentStatus");
+  return {
+    paymentStatus: latest?.paymentStatus || purchase.paymentStatus,
+    subscription: await getUserActiveSubscription(userId),
+  };
 };
 
 export const createPurchase = async (purchaseData: Partial<IPurchase>) => {
   if (purchaseData.userId) {
-    return upsertUserPurchase(String(purchaseData.userId), purchaseData);
+    return activateNewPurchase(String(purchaseData.userId), purchaseData);
   }
 
   const purchase = new PurchaseModel(purchaseData);
@@ -304,7 +356,7 @@ const activateFreeTrialPurchase = async (
   const trialEndDate = new Date();
   trialEndDate.setDate(trialEndDate.getDate() + trialAccess.days);
 
-  const purchase = await upsertUserPurchase(userId, {
+  const purchase = await activateNewPurchase(userId, {
     subscriptionId: subscription._id,
     subscriptionName: subscription.name,
     planSnapshot: buildPlanSnapshot(subscription, billingCycle),
@@ -412,15 +464,9 @@ export const initiateSubscriptionPurchase = async (
   const subscriptionName = subscription.name;
   const billingCycle = options.billingCycle || "monthly";
 
-  if (billingCycle === "yearly" && subscription.yearlyEnabled === false) {
-    throw new AppError(
-      httpStatus.BAD_REQUEST,
-      "Yearly billing is not available for this subscription plan.",
-    );
+  if (billingCycle !== "monthly" && billingCycle !== "yearly") {
+    throw new AppError(httpStatus.BAD_REQUEST, 'billingCycle must be "monthly" or "yearly".');
   }
-
-  const endDate = new Date();
-  endDate.setMonth(endDate.getMonth() + 1);
 
   if (options.isFreeTrial) {
     const { purchase, trialAccess } = await activateFreeTrialPurchase(
@@ -445,22 +491,61 @@ export const initiateSubscriptionPurchase = async (
     };
   }
 
-  const finalAmount = calculateDiscountedAmount(subscription.price, coupon);
+  const planPrice = resolvePlanPrice(subscription, billingCycle);
+  if (planPrice === null) {
+    throw new AppError(
+      httpStatus.BAD_REQUEST,
+      billingCycle === "yearly"
+        ? "Yearly billing is not available for this subscription plan."
+        : "This subscription plan has no price set.",
+    );
+  }
 
-  const purchase = await upsertUserPurchase(normalizedUserId, {
-    subscriptionId: normalizedSubscriptionId,
-    subscriptionName,
-    planSnapshot: buildPlanSnapshot(subscription, billingCycle),
+  // Same paid plan still running: only allowed as a renewal near its end date.
+  const now = new Date();
+  const activeSamePlan = await PurchaseModel.findOne({
+    userId: normalizedUserId,
+    isActive: true,
+    paymentStatus: "completed",
     isFreeTrial: false,
-    paymentStatus: finalAmount === 0 ? "completed" : "pending",
-    isActive: finalAmount === 0,
-    amount: finalAmount,
-    startDate: new Date(),
-    endDate,
-    billingCycle,
-  });
+    subscriptionName,
+    endDate: { $gt: now },
+  }).sort({ endDate: -1 });
+
+  if (activeSamePlan) {
+    const renewFrom = new Date(
+      new Date(activeSamePlan.endDate).getTime() - RENEWAL_WINDOW_DAYS * 24 * 60 * 60 * 1000,
+    );
+    if (now < renewFrom) {
+      throw new AppError(
+        httpStatus.BAD_REQUEST,
+        `You already have an active ${subscriptionName} plan until ${new Date(activeSamePlan.endDate).toDateString()}. You can renew it from ${renewFrom.toDateString()}.`,
+      );
+    }
+  }
+
+  const finalAmount = calculateDiscountedAmount(planPrice, coupon);
 
   if (finalAmount === 0) {
+    const { startDate, endDate } = await computePaidPeriod(
+      normalizedUserId,
+      subscriptionName,
+      billingCycle,
+    );
+
+    const purchase = await activateNewPurchase(normalizedUserId, {
+      subscriptionId: normalizedSubscriptionId,
+      subscriptionName,
+      planSnapshot: buildPlanSnapshot(subscription, billingCycle),
+      isFreeTrial: false,
+      paymentStatus: "completed",
+      isActive: true,
+      amount: 0,
+      startDate,
+      endDate,
+      billingCycle,
+    });
+
     await UserModel.findByIdAndUpdate(normalizedUserId, {
       subscriptionType: subscriptionName,
       subscriptionStatus: "active",
@@ -487,14 +572,55 @@ export const initiateSubscriptionPurchase = async (
     };
   }
 
-  const session = await createCheckoutSession({
+  // A checkout gets its own pending purchase. The user's current plan is left
+  // untouched until the Stripe webhook confirms the payment, so an abandoned
+  // checkout never removes access.
+  const purchase = await PurchaseModel.create({
     userId: normalizedUserId,
     subscriptionId: normalizedSubscriptionId,
     subscriptionName,
+    planSnapshot: buildPlanSnapshot(subscription, billingCycle),
+    isFreeTrial: false,
+    paymentStatus: "pending",
+    isActive: false,
+    autoRenew: true,
+    renewalAttempts: 0,
     amount: finalAmount,
-    purchaseId: String(purchase._id),
-    couponCode: options.couponCode,
+    startDate: now,
+    endDate: now, // set to the real period when the payment is confirmed
+    billingCycle,
   });
+
+  const [user, previousCustomer] = await Promise.all([
+    UserModel.findById(normalizedUserId).select("email"),
+    PurchaseModel.findOne({
+      userId: normalizedUserId,
+      stripeCustomerId: { $exists: true, $ne: null },
+    })
+      .sort({ createdAt: -1 })
+      .select("stripeCustomerId"),
+  ]);
+
+  let session;
+  try {
+    session = await createCheckoutSession({
+      userId: normalizedUserId,
+      subscriptionId: normalizedSubscriptionId,
+      subscriptionName,
+      amount: finalAmount,
+      purchaseId: String(purchase._id),
+      billingCycle,
+      couponCode: options.couponCode,
+      customerId: previousCustomer?.stripeCustomerId || undefined,
+      customerEmail: user?.email || undefined,
+    });
+  } catch (error) {
+    await PurchaseModel.updateOne({ _id: purchase._id }, { $set: { paymentStatus: "failed" } });
+    throw error;
+  }
+
+  purchase.stripeSessionId = session.id;
+  await purchase.save();
 
   return {
     purchase,
@@ -503,7 +629,7 @@ export const initiateSubscriptionPurchase = async (
     finalAmount,
     couponApplied: coupon?.code || null,
     paymentRequired: true,
-      nextStep:
+    nextStep:
       "Complete payment on Stripe checkout URL, then Stripe webhook will activate the subscription.",
   };
 };

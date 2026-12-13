@@ -70,14 +70,18 @@ const PurchaseSchema = new Schema<IPurchase>(
       capturedAt: { type: Date },
     },
     stripeCustomerId: { type: String },
-    stripeSubscriptionId: { type: String },
+    stripeSubscriptionId: { type: String, index: true },
+    // Checkout session that pays for this purchase; makes webhook processing idempotent.
+    stripeSessionId: { type: String, index: { unique: true, sparse: true } },
+    // Last renewal invoice applied, so a retried invoice event never extends twice.
+    lastInvoiceId: { type: String },
     startDate: { type: Date, required: true, default: Date.now },
     endDate: { type: Date, required: true },
     isFreeTrial: { type: Boolean, default: false },
     freeTrialEndDate: { type: Date },
     paymentStatus: {
       type: String,
-      enum: ["pending", "completed", "failed", "cancelled"],
+      enum: ["pending", "completed", "failed", "cancelled", "expired"],
       default: "pending",
     },
     amount: { type: Number, required: true },

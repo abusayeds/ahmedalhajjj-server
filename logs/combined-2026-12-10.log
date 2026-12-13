@@ -1,0 +1,23 @@
+{"level":"info","message":"Root endpoint hit","timestamp":"2026-12-10 16:12:24"}
+{"level":"info","message":" Incoming Request GET 200 / 6 ms","size":"109","timestamp":"2026-12-10 16:12:24"}
+{"level":"info","message":" Incoming Request POST 403 /api/v1/user/login 6 ms","size":"254","timestamp":"2026-12-10 16:20:15"}
+{"level":"info","message":" Incoming Request POST 200 /api/v1/user/login 230 ms","size":"643","timestamp":"2026-12-10 16:20:15"}
+{"level":"info","message":" Incoming Request GET 200 /api/v1/user/all-user?isVerify=false 23 ms","size":"545","timestamp":"2026-12-10 16:20:15"}
+{"level":"info","message":" Incoming Request POST 400 /api/v1/user/admin-verify-user 5 ms","size":"153","timestamp":"2026-12-10 16:20:15"}
+{"level":"info","message":" Incoming Request POST 500 /api/v1/user/admin-verify-user 13 ms","size":"270","timestamp":"2026-12-10 16:20:15"}
+{"level":"info","message":" Incoming Request POST 500 /api/v1/user/admin-verify-user 7 ms","size":"270","timestamp":"2026-12-10 16:20:15"}
+{"level":"info","message":" Incoming Request POST 403 /api/v1/user/login 3 ms","size":"254","timestamp":"2026-12-10 16:20:15"}
+{"level":"info","message":" Incoming Request POST 400 /api/v1/user/admin-verify-user 5 ms","size":"156","timestamp":"2026-12-10 16:20:16"}
+{"level":"info","message":" Incoming Request POST 500 /api/v1/user/admin-verify-user 10 ms","size":"270","timestamp":"2026-12-10 16:20:16"}
+{"level":"info","message":" Incoming Request GET 200 /api/v1/user/all-user?isVerify=true 9 ms","size":"173","timestamp":"2026-12-10 16:20:16"}
+{"level":"info","message":" Incoming Request POST 401 /api/v1/user/admin-verify-user 0 ms","size":"174","timestamp":"2026-12-10 16:20:16"}
+{"level":"info","message":" Incoming Request POST 200 /api/v1/user/login 222 ms","size":"643","timestamp":"2026-12-10 16:20:46"}
+{"level":"info","message":" Incoming Request GET 200 /api/v1/user/all-user?isVerify=false 16 ms","size":"545","timestamp":"2026-12-10 16:20:47"}
+{"level":"info","message":" Incoming Request POST 200 /api/v1/user/admin-verify-user 78 ms","size":"591","timestamp":"2026-12-10 16:20:47"}
+{"level":"info","message":" Incoming Request POST 400 /api/v1/user/admin-verify-user 6 ms","size":"152","timestamp":"2026-12-10 16:20:47"}
+{"level":"info","message":" Incoming Request POST 200 /api/v1/user/login 234 ms","size":"812","timestamp":"2026-12-10 16:20:47"}
+{"level":"info","message":" Incoming Request POST 200 /api/v1/user/admin-verify-user 8 ms","size":"591","timestamp":"2026-12-10 16:20:47"}
+{"level":"info","message":" Incoming Request POST 403 /api/v1/user/login 2 ms","size":"254","timestamp":"2026-12-10 16:20:47"}
+{"level":"info","message":" Incoming Request POST 200 /api/v1/user/admin-verify-user 18 ms","size":"591","timestamp":"2026-12-10 16:20:47"}
+{"level":"info","message":" Incoming Request GET 200 /api/v1/user/all-user?isVerify=true 6 ms","size":"683","timestamp":"2026-12-10 16:20:48"}
+{"level":"info","message":" Incoming Request POST 403 /api/v1/user/admin-verify-user 9 ms","size":"190","timestamp":"2026-12-10 16:20:49"}
