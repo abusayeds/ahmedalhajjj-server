@@ -2,6 +2,7 @@ import {
   IPlanSnapshot,
   ISubscription,
 } from "../modules/basic_modules/subscription/subscription.interface";
+import { resolvePlanPrice } from "./stripeClient";
 
 export const SIGNAL_CATEGORIES = ["Forex", "Crypto", "Commodity", "Index"] as const;
 
@@ -33,7 +34,7 @@ export const buildPlanSnapshot = (
     support: subscription.support || "basic",
     features: subscription.features?.length ? [...subscription.features] : [],
     yearlyEnabled: subscription.yearlyEnabled !== false,
-    priceAtPurchase: subscription.price,
+    priceAtPurchase: resolvePlanPrice(subscription, billingCycle) ?? subscription.price,
     billingCycle,
     capturedAt: new Date(),
   };

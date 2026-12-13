@@ -21,7 +21,18 @@ import {
 export const getSubscriptions = catchAsync(async (req: Request, res: Response) => {
   const isAdmin = (req as any).user?.role === "admin";
   const includeDisabled = req.query.includeDisabled === "true" || isAdmin;
-  const subscriptions = await getAllSubscriptions(includeDisabled);
+  const billingCycle = req.query.billingCycle as string | undefined;
+
+  if (billingCycle && billingCycle !== "monthly" && billingCycle !== "yearly") {
+    return sendResponse(res, {
+      statusCode: 400,
+      success: false,
+      message: 'billingCycle must be "monthly" or "yearly"',
+      data: null,
+    });
+  }
+
+  const subscriptions = await getAllSubscriptions(includeDisabled, billingCycle as any);
   sendResponse(res, {
     statusCode: 200,
     success: true,

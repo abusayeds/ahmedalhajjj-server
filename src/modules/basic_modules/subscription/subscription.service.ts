@@ -9,7 +9,7 @@ import {
 } from "../../payment/stripe.service";
 import { buildPlanSnapshot } from "../../../utils/planSnapshot";
 import { findActivePurchase, resolveUserAccess } from "../../../utils/subscriptionAccess";
-import { resolvePlanPrice } from "../../../utils/stripeClient";
+import { BillingCycle, buildPlanPricing, resolvePlanPrice } from "../../../utils/stripeClient";
 import {
   getPromoClaimedCount,
   getOrCreateTrialConfig,
@@ -25,15 +25,31 @@ import AppError from "../../../errors/AppError";
 import httpStatus from "http-status";
 
 // Subscription Services
-export const getAllSubscriptions = async (includeDisabled: boolean = false) => {
-  if (includeDisabled) {
-    return await SubscriptionModel.find({});
-  }
-  return await SubscriptionModel.find({ isActive: { $ne: false } });
+const withPricing = (doc: any) => {
+  const plan = typeof doc?.toObject === "function" ? doc.toObject() : doc;
+  return { ...plan, pricing: buildPlanPricing(plan) };
+};
+
+/**
+ * Plans with a `pricing` object for monthly and yearly. With billingCycle, only
+ * plans offered on that cycle are returned, each with `selectedPricing`.
+ */
+export const getAllSubscriptions = async (
+  includeDisabled: boolean = false,
+  billingCycle?: BillingCycle,
+) => {
+  const plans = await SubscriptionModel.find(includeDisabled ? {} : { isActive: { $ne: false } });
+  const priced = plans.map(withPricing);
+  if (!billingCycle) return priced;
+
+  return priced
+    .filter((plan: any) => plan.pricing[billingCycle].available)
+    .map((plan: any) => ({ ...plan, selectedPricing: plan.pricing[billingCycle] }));
 };
 
 export const getSubscriptionById = async (id: string) => {
-  return await SubscriptionModel.findById(id);
+  const plan = await SubscriptionModel.findById(id);
+  return plan ? withPricing(plan) : null;
 };
 
 export const createSubscriptionPlan = async (data: Partial<ISubscription>) => {
