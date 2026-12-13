@@ -1,7 +1,0 @@
-{"level":"info","message":" Incoming Request \u001b[34mPOST\u001b[39m \u001b[31m404\u001b[39m \u001b[35m/api/v1/user/login\u001b[39m \u001b[93m44 ms\u001b[39m","size":"158","timestamp":"2026-09-03 10:16:49"}
-{"level":"info","message":" Incoming Request \u001b[34mPOST\u001b[39m \u001b[31m404\u001b[39m \u001b[35m/api/v1/user/login\u001b[39m \u001b[93m4 ms\u001b[39m","size":"158","timestamp":"2026-09-03 10:16:55"}
-{"level":"info","message":" Incoming Request \u001b[34mPOST\u001b[39m \u001b[31m404\u001b[39m \u001b[35m/api/v1/user/login\u001b[39m \u001b[93m3 ms\u001b[39m","size":"158","timestamp":"2026-09-03 10:17:04"}
-{"level":"info","message":"Root endpoint hit","timestamp":"2026-09-03 10:20:55"}
-{"level":"info","message":" Incoming Request \u001b[32mGET\u001b[39m \u001b[32m200\u001b[39m \u001b[35m/\u001b[39m \u001b[93m3 ms\u001b[39m","size":"109","timestamp":"2026-09-03 10:20:55"}
-{"level":"info","message":"Root endpoint hit","timestamp":"2026-09-03 11:16:29"}
-{"level":"info","message":" Incoming Request \u001b[32mGET\u001b[39m \u001b[32m200\u001b[39m \u001b[35m/\u001b[39m \u001b[93m5 ms\u001b[39m","size":"109","timestamp":"2026-09-03 11:16:29"}
