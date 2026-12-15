@@ -8,6 +8,7 @@ import { userValidation } from "./user.validation";
 import zodValidation from "../../../middlewares/zodValidationHandler";
 import { authMiddleware } from "../../../middlewares/auth";
 import { role } from "../../../utils/role";
+import { singleImage } from "../../../middlewares/imageUpload";
 import { deleteMyAccount } from "./user.controller";
 
 const router = express.Router();
@@ -44,9 +45,9 @@ router.get("/my-profile", authMiddleware(role.admin , role.user), userController
 router.get("/profile", authMiddleware(role.admin , role.user), userController.myProfile);
 
 // 9. Update Profile
-router.post("/update", authMiddleware(role.admin, role.user), zodValidation(userValidation.updateUserValidation), userController.updateUser);
-router.patch("/update-profile", authMiddleware(role.admin, role.user), zodValidation(userValidation.updateUserValidation), userController.updateUser);
-router.post("/update-profile", authMiddleware(role.admin, role.user), zodValidation(userValidation.updateUserValidation), userController.updateUser);
+router.post("/update", authMiddleware(role.admin, role.user), singleImage("image"), zodValidation(userValidation.updateUserValidation), userController.updateUser);
+router.patch("/update-profile", authMiddleware(role.admin, role.user), singleImage("image"), zodValidation(userValidation.updateUserValidation), userController.updateUser);
+router.post("/update-profile", authMiddleware(role.admin, role.user), singleImage("image"), zodValidation(userValidation.updateUserValidation), userController.updateUser);
 
 // Delete own account (App Store requirement). Body: { "password": "..." }
 router.delete("/me", authMiddleware(role.user), deleteMyAccount);

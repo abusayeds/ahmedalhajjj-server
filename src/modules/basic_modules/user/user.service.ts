@@ -1,7 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import bcrypt from "bcrypt";
 
+import fs from "fs";
 import httpStatus from "http-status";
+import path from "path";
 import jwt from "jsonwebtoken";
 import queryBuilder from "../../../builder/queryBuilder";
 import { JWT_SECRET_KEY, } from "../../../config";
@@ -48,7 +50,19 @@ export const saveOTP = async (email: string, otp: string): Promise<void> => {
   );
 };
 
-const createUserDB = async (payload: IUser) => {
+/** Copies only the listed keys, so clients can never set role, isVerify, subscription fields etc. */
+const pickFields = (source: any, keys: string[]) => {
+  const out: Record<string, unknown> = {};
+  for (const key of keys) {
+    if (source?.[key] !== undefined) out[key] = source[key];
+  }
+  return out;
+};
+
+const createUserDB = async (rawPayload: IUser) => {
+  const payload = pickFields(rawPayload, [
+    "firstName", "lastName", "name", "email", "password", "confirmPassword", "phone", "address",
+  ]) as unknown as IUser;
   const isUserRegistered = await UserModel.findOne({ email: payload.email });
   const { password, confirmPassword } = payload;
   if (isUserRegistered && isUserRegistered.isVerify === true) {
@@ -283,14 +297,13 @@ const updateUserDB = async (payload: IUser, file: any, userId: string) => {
     );
   }
 
-  if (payload.email && payload.email !== user.email) {
-    const existingEmail = await UserModel.findOne({ email: payload.email });
-    if (existingEmail && String(existingEmail._id) !== String(userId)) {
-      throw new AppError(httpStatus.BAD_REQUEST, "Email is already in use.");
-    }
+  // Email is the login and was verified by OTP, so it can't be changed here.
+  if (payload.email && String(payload.email).trim().toLowerCase() !== String(user.email).toLowerCase()) {
+    throw new AppError(httpStatus.BAD_REQUEST, "Email can't be changed.");
   }
 
-  const updateData: any = { ...payload };
+  // Only profile fields: never role, isVerify, status, subscription data or password.
+  const updateData: any = pickFields(payload, ["firstName", "lastName", "name", "phone", "address"]);
   if (payload.name && !payload.firstName && !payload.lastName) {
     const nameParts = payload.name.trim().split(/\s+/);
     updateData.firstName = nameParts[0] || "";
@@ -298,14 +311,19 @@ const updateUserDB = async (payload: IUser, file: any, userId: string) => {
     updateData.name = payload.name.trim();
   }
   if (file) {
-    const imagePath = `public\\images\\${file.filename}`;
-    const publicFileURL = `/images/${file.filename}`;
     updateData.image = {
-      path: imagePath,
-      publicFileURL: publicFileURL,
+      path: String(file.path).replace(/\\/g, "/"),
+      publicFileURL: `/images/${file.filename}`,
     };
   }
+  const previousImagePath = file ? user.image?.path : undefined;
   const result = await UserModel.findByIdAndUpdate(userId, updateData, { new: true });
+
+  // Remove the replaced photo from disk (only inside the project folder).
+  if (previousImagePath) {
+    const resolved = path.resolve(process.cwd(), previousImagePath.replace(/\\/g, "/"));
+    if (resolved.startsWith(process.cwd() + path.sep)) fs.promises.unlink(resolved).catch(() => undefined);
+  }
   const updateUser = { ...result.toObject ? result.toObject() : result };
   delete updateUser.password;
   delete updateUser.isVerify;
