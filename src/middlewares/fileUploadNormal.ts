@@ -6,9 +6,9 @@ import createHttpError from "http-errors";
 import multer, { FileFilterCallback } from "multer";
 import path from "path";
 import { v4 as uuidv4 } from 'uuid';
-import { max_file_size, UPLOAD_FOLDER } from "../config";
-const UPLOAD_PATH = UPLOAD_FOLDER || "public/images";
-const MAX_FILE_SIZE = Number(max_file_size) || 5 * 1024 * 1024;
+import { IMAGES_DIR, MAX_UPLOAD_BYTES } from "../config";
+const UPLOAD_PATH = IMAGES_DIR;
+const MAX_FILE_SIZE = MAX_UPLOAD_BYTES;
 
 if (!fs.existsSync(UPLOAD_PATH)) {
   fs.mkdirSync(UPLOAD_PATH, { recursive: true });

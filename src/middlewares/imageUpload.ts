@@ -4,10 +4,10 @@ import multer from "multer";
 import path from "path";
 import { v4 as uuidv4 } from "uuid";
 
-import { UPLOAD_FOLDER } from "../config";
+import { IMAGES_DIR } from "../config";
 import AppError from "../errors/AppError";
 
-const UPLOAD_PATH = UPLOAD_FOLDER || "public/images";
+const UPLOAD_PATH = IMAGES_DIR;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED = [".jpg", ".jpeg", ".png", ".webp"];
 

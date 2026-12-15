@@ -17,3 +17,9 @@ export const NODE_ENV = process.env.NODE_ENV;
 // inbox that receives new-ticket alerts.
 export const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || "support@elitetradersignals.com";
 export const APP_NAME = process.env.APP_NAME || "Elite Trader Signals";
+// Uploaded images must live in public/images: app.ts serves "public" statically, so
+// /images/<file> only resolves there. Not read from .env on purpose (a malformed
+// UPLOAD_FOLDER line once sent uploads to a folder that was never served).
+export const IMAGES_DIR = "public/images";
+const parsedMaxSize = parseInt(String(process.env.max_file_size || ""), 10);
+export const MAX_UPLOAD_BYTES = Number.isFinite(parsedMaxSize) && parsedMaxSize > 0 ? parsedMaxSize : 5 * 1024 * 1024;
