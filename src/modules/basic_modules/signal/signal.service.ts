@@ -180,11 +180,23 @@ export const duplicateSignal = async (id: string, adminId?: string) => {
   });
 };
 
+const isTruthyFlag = (value: unknown) => ["true", "1", "yes"].includes(String(value ?? "").trim().toLowerCase());
+
+/** Which of these signals the user has marked as favourite. */
+const getFavoriteIdSet = async (userId: string, signalIds: unknown[]) => {
+  if (!signalIds.length) return new Set<string>();
+  const ids: unknown[] = await SignalFavoriteModel.distinct("signalId", { userId, signalId: { $in: signalIds } });
+  return new Set(ids.map(String));
+};
+
 const buildAppSignalFilter = (
   access: Awaited<ReturnType<typeof resolveUserAccess>>,
   query: Record<string, unknown>,
 ) => {
-  const andConditions: Record<string, unknown>[] = [{ status: "Active" }];
+  // Favourites keep showing after a signal closes; the normal list shows active signals only.
+  const andConditions: Record<string, unknown>[] = [
+    isTruthyFlag(query.favorite) ? { status: { $in: ["Active", "Closed"] } } : { status: "Active" },
+  ];
 
   if (!access.hasActiveAccess) {
     const { start, end } = getYesterdayRange();
@@ -364,6 +376,7 @@ const normalizeSignalQuery = (query: Record<string, unknown>) => {
   HISTORY_QUERY_KEYS.forEach((key) => {
     delete builderQuery[key];
   });
+  delete builderQuery.favorite;
 
   return builderQuery;
 };
@@ -373,7 +386,13 @@ export const getAppSignals = async (
   query: Record<string, unknown> = {},
 ) => {
   const access = await resolveUserAccess(user);
-  const baseFilter = buildAppSignalFilter(access, query);
+  const userId = String(user._id);
+  const favoriteOnly = isTruthyFlag(query.favorite);
+  let baseFilter: Record<string, unknown> = buildAppSignalFilter(access, query);
+  if (favoriteOnly) {
+    const favoriteIds = await SignalFavoriteModel.distinct("signalId", { userId });
+    baseFilter = { $and: [baseFilter, { _id: { $in: favoriteIds } }] };
+  }
   const builderQuery = normalizeSignalQuery(query);
 
   let limit = Number(builderQuery.limit) || 10;
@@ -389,6 +408,9 @@ export const getAppSignals = async (
 
   const { totalData } = await signalQuery.paginate(SignalModel.find(baseFilter));
   const signals = await signalQuery.modelQuery.exec();
+  const favoriteIdSet = favoriteOnly
+    ? new Set(signals.map((s: ISignal) => String(s._id)))
+    : await getFavoriteIdSet(userId, signals.map((s: ISignal) => s._id));
 
   const currentPage = Number(builderQuery.page) || 1;
   const pagination = signalQuery.calculatePagination({
@@ -397,13 +419,16 @@ export const getAppSignals = async (
     limit,
   });
 
-  const message = !access.hasActiveAccess
+  const message = favoriteOnly
+    ? "Showing your favourite signals."
+    : !access.hasActiveAccess
     ? "Showing yesterday's active signals only. Subscribe to unlock today's and past signals for your plan."
     : "Showing today's and previous active signals for your subscription plan.";
 
   return {
     access,
     signals,
+    favoriteIdSet,
     pagination,
     message,
   };
@@ -527,7 +552,13 @@ export const getAppSignalHistory = async (
   return {
     access,
     performanceOverview,
-    signals: signals.map(formatSignalHistoryForApp),
+    signals: await (async () => {
+      const favoriteIdSet = await getFavoriteIdSet(String(user._id), signals.map((s: ISignal) => s._id));
+      return signals.map((s: ISignal) => ({
+        ...formatSignalHistoryForApp(s),
+        isFavorite: favoriteIdSet.has(String(s._id)),
+      }));
+    })(),
     pagination,
     totalClosedSignals: totalData,
     message: "Track your completed trading signals.",

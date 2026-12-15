@@ -75,7 +75,10 @@ export const getSignalsApp = catchAsync(async (req: AuthRequest, res: Response) 
     message: result.message,
     data: {
       access: result.access,
-      signals: result.signals.map(formatSignalForApp),
+      signals: result.signals.map((signal: any) => ({
+        ...formatSignalForApp(signal),
+        isFavorite: result.favoriteIdSet.has(String(signal._id)),
+      })),
     },
     pagination: result.pagination,
   });
