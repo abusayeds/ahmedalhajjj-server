@@ -7,7 +7,7 @@ import AppError from "../../../errors/AppError";
 import catchAsync from "../../../utils/catchAsync";
 import sendResponse from "../../../utils/sendResponse";
 
-const sanitizeOptions = {
+export const sanitizeOptions = {
   allowedTags: [
     "b",
     "i",
@@ -29,8 +29,11 @@ const sanitizeOptions = {
     "code",
     "pre",
     "img",
+    "hr",
+    "u",
   ],
-  allowedAttributes: { a: ["href", "target"], img: ["src", "alt"] },
+  allowedAttributes: { a: ["href", "target", "rel"], img: ["src", "alt"] },
+  allowedSchemes: ["http", "https", "mailto", "tel"],
   allowedIframeHostnames: ["www.youtube.com"],
 };
 const createManagement = catchAsync(async (req: Request, res: Response) => {
@@ -65,12 +68,15 @@ const getManagement = catchAsync(async (req: Request, res: Response) => {
     );
   }
   const model = type === "terms" ? TermsModel : type === "about" ? AboutModel : PrivacyModel;
-  const result = await model.findOne({}).lean();
+  const result: any = await model.findOne({}).lean();
   sendResponse(res, {
     success: true,
     statusCode: httpStatus.OK,
     message: `${type.charAt(0).toUpperCase() + type.slice(1)} description retrieved successfully.`,
-    data: result,
+    // Empty content returns null so the app shows its "Coming soon" state.
+    data: result?.description?.trim()
+      ? { description: result.description, updatedAt: result.updatedAt }
+      : null,
   });
 });
 export const managementController = {

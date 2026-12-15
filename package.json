@@ -18,6 +18,8 @@
     "seed:signals": "npx ts-node src/scripts/seed-signals.ts",
     "seed:posts": "npx ts-node src/scripts/seed-posts.ts",
     "seed:demo": "npx ts-node src/scripts/seed-demo-data.ts",
+    "review:account": "npx ts-node src/scripts/create-review-account.ts",
+    "content:legal": "npx ts-node src/scripts/load-legal-content.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

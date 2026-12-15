@@ -15,6 +15,7 @@ import {
   userService,
 } from "./user.service";
 import { AuthRequest } from "../../../middlewares/auth";
+import { deleteOwnAccount } from "./accountDeletion.service";
 const registerUser = catchAsync(async (req: Request, res: Response) => {
   const { email } = req.body;
   if (!email) {
@@ -330,3 +331,13 @@ export const deleteUser = catchAsync(async (req: AuthRequest, res: Response) => 
 });
 
 
+
+export const deleteMyAccount = catchAsync(async (req: AuthRequest, res: Response) => {
+  await deleteOwnAccount(String(req.user?._id), req.body?.password);
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: "Your account has been deleted.",
+    data: null,
+  });
+});

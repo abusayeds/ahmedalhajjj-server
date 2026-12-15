@@ -13,3 +13,7 @@ export const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET;
 export const STRIPE_PUBLISHABLE_KEY = process.env.STRIPE_PUBLISHABLE_KEY;
 export const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
 export const NODE_ENV = process.env.NODE_ENV;
+// Public support address: shown in the app until the admin sets one, and the
+// inbox that receives new-ticket alerts.
+export const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || "support@elitetradersignals.com";
+export const APP_NAME = process.env.APP_NAME || "Elite Trader Signals";

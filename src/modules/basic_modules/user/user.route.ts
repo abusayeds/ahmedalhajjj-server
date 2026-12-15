@@ -8,6 +8,7 @@ import { userValidation } from "./user.validation";
 import zodValidation from "../../../middlewares/zodValidationHandler";
 import { authMiddleware } from "../../../middlewares/auth";
 import { role } from "../../../utils/role";
+import { deleteMyAccount } from "./user.controller";
 
 const router = express.Router();
 
@@ -46,6 +47,10 @@ router.get("/profile", authMiddleware(role.admin , role.user), userController.my
 router.post("/update", authMiddleware(role.admin, role.user), zodValidation(userValidation.updateUserValidation), userController.updateUser);
 router.patch("/update-profile", authMiddleware(role.admin, role.user), zodValidation(userValidation.updateUserValidation), userController.updateUser);
 router.post("/update-profile", authMiddleware(role.admin, role.user), zodValidation(userValidation.updateUserValidation), userController.updateUser);
+
+// Delete own account (App Store requirement). Body: { "password": "..." }
+router.delete("/me", authMiddleware(role.user), deleteMyAccount);
+router.post("/delete-account", authMiddleware(role.user), deleteMyAccount);
 
 // User Management
 router.get("/all-user", authMiddleware(role.admin), userController.getAllUsers);

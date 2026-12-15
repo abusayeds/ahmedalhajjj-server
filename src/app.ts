@@ -14,6 +14,8 @@ import { logger, logHttpRequests } from "./logger/logger";
 
 // Create an Express application
 const app: Application = express();
+// Behind one reverse proxy (nginx): makes req.ip the real client IP for rate limiting.
+app.set("trust proxy", 1);
 
 
 // Stripe webhook - raw body parser (must be before json parser)

@@ -27,7 +27,7 @@ export const authMiddleware = (...requiredRoles: TRole[]) => {
       if (requiredRoles && requiredRoles.length > 0 && role && !requiredRoles.includes(role)) {
         return next(new AppError(httpStatus.UNAUTHORIZED, `You are not authorized.`));
       }
-      if (!user) {
+      if (!user || user.isDeleted) {
         return next(new AppError(httpStatus.UNAUTHORIZED, "User not found or unauthorized."));
       }
       req.user = user;
